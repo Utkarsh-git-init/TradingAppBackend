@@ -39,6 +39,7 @@ public class SecurityConfig {
                                 "/auth/login",
                                 "/auth/register",
                                 "/stream/prices",
+                                "/stream/candles",
                                 "/company/**",
                                 "/market"
                         )

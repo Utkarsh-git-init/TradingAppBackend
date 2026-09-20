@@ -1,5 +1,6 @@
 package com.utkarsh.tradecurse.service;
 
+import com.utkarsh.tradecurse.dto.CandleStreamDto;
 import com.utkarsh.tradecurse.entity.*;
 import com.utkarsh.tradecurse.model.*;
 import com.utkarsh.tradecurse.repository.*;
@@ -28,8 +29,9 @@ public class CandleService {
     private final HourCandleRepo hourCandleRepo;
     private final SixHourCandleRepo sixHourCandleRepo;
     private final DayCandleRepo dayCandleRepo;
+    private final CandleStreamService candleStreamService;
 
-    public CandleService(CompanyService companyService, CompanyRepo companyRepo, MinuteCandleRepo minuteCandleRepo, FiveMinuteCandleRepo fiveMinuteCandleRepo, FifteenMinuteCandleRepo fifteenMinuteCandleRepo, HourCandleRepo hourCandleRepo, SixHourCandleRepo sixHourCandleRepo, DayCandleRepo dayCandleRepo) {
+    public CandleService(CompanyService companyService, CompanyRepo companyRepo, MinuteCandleRepo minuteCandleRepo, FiveMinuteCandleRepo fiveMinuteCandleRepo, FifteenMinuteCandleRepo fifteenMinuteCandleRepo, HourCandleRepo hourCandleRepo, SixHourCandleRepo sixHourCandleRepo, DayCandleRepo dayCandleRepo, CandleStreamService candleStreamService) {
         this.companyService = companyService;
         this.companyRepo = companyRepo;
         this.minuteCandleRepo = minuteCandleRepo;
@@ -38,6 +40,7 @@ public class CandleService {
         this.hourCandleRepo = hourCandleRepo;
         this.sixHourCandleRepo = sixHourCandleRepo;
         this.dayCandleRepo = dayCandleRepo;
+        this.candleStreamService = candleStreamService;
     }
 
     public void updatePrice(Integer companyId, BigDecimal newPrice){
@@ -62,6 +65,8 @@ public class CandleService {
     public void persist(){
         log.info("saving candle and price to db");
 
+        CandleStreamDto candleStreamDto=new CandleStreamDto();
+
         ConcurrentHashMap<Integer, CurrentCandle> snapshot =
                 candles.getAndSet(new ConcurrentHashMap<>());
 
@@ -83,19 +88,24 @@ public class CandleService {
         }
         companyRepo.saveAll(companyService.getCompanies().values());
         minuteCandleRepo.saveAll(minuteCandleList);
+
+        candleStreamDto.setMinuteCandles(minuteCandleList);
+
         if(timestamp.getMinute()%5==0)
-            createFiveMinuteCandles(timestamp);
+            createFiveMinuteCandles(timestamp,candleStreamDto);
         if(timestamp.getMinute()%15==0)
-            createFifteenMinuteCandles(timestamp);
+            createFifteenMinuteCandles(timestamp,candleStreamDto);
         if(timestamp.getMinute()==0)
-            createHourCandle(timestamp);
+            createHourCandle(timestamp,candleStreamDto);
         if(timestamp.getHour()%6==0&&timestamp.getMinute()==0)
-            createSixHourCandle(timestamp);
+            createSixHourCandle(timestamp,candleStreamDto);
         if(timestamp.getHour()==0&&timestamp.getMinute()==0)
-            createDayCandle(timestamp);
+            createDayCandle(timestamp,candleStreamDto);
+
+        candleStreamService.sendCandles(candleStreamDto);
     }
 
-    private void createDayCandle(LocalDateTime timestamp) {
+    private void createDayCandle(LocalDateTime timestamp, CandleStreamDto candleStreamDto) {
         List<DayCandle> dayCandleList=new ArrayList<>();
         for(Company company:companyService.getCompanies().values()){
             List<SixHourCandle> candleList=sixHourCandleRepo
@@ -128,9 +138,10 @@ public class CandleService {
             dayCandleList.add(candle);
         }
         dayCandleRepo.saveAll(dayCandleList);
+        candleStreamDto.setDayCandles(dayCandleList);
     }
 
-    private void createSixHourCandle(LocalDateTime timestamp) {
+    private void createSixHourCandle(LocalDateTime timestamp, CandleStreamDto candleStreamDto) {
         List<SixHourCandle> sixHourCandleList=new ArrayList<>();
         for(Company company:companyService.getCompanies().values()){
             List<HourCandle> candleList=hourCandleRepo
@@ -163,9 +174,10 @@ public class CandleService {
             sixHourCandleList.add(candle);
         }
         sixHourCandleRepo.saveAll(sixHourCandleList);
+        candleStreamDto.setSixHourCandles(sixHourCandleList);
     }
 
-    private void createHourCandle(LocalDateTime timestamp) {
+    private void createHourCandle(LocalDateTime timestamp, CandleStreamDto candleStreamDto) {
         List<HourCandle> hourCandleList=new ArrayList<>();
         for(Company company:companyService.getCompanies().values()){
             List<FifteenMinuteCandle> candleList=fifteenMinuteCandleRepo
@@ -198,9 +210,10 @@ public class CandleService {
             hourCandleList.add(candle);
         }
         hourCandleRepo.saveAll(hourCandleList);
+        candleStreamDto.setHourCandles(hourCandleList);
     }
 
-    private void createFifteenMinuteCandles(LocalDateTime timestamp) {
+    private void createFifteenMinuteCandles(LocalDateTime timestamp, CandleStreamDto candleStreamDto) {
         List<FifteenMinuteCandle> fifteenMinuteCandleList =new ArrayList<>();
         for(Company company:companyService.getCompanies().values()){
             List<FiveMinuteCandle> candleList=fiveMinuteCandleRepo
@@ -233,9 +246,10 @@ public class CandleService {
             fifteenMinuteCandleList.add(candle);
         }
         fifteenMinuteCandleRepo.saveAll(fifteenMinuteCandleList);
+        candleStreamDto.setFifteenMinuteCandles(fifteenMinuteCandleList);
     }
 
-    private void createFiveMinuteCandles(LocalDateTime timestamp) {
+    private void createFiveMinuteCandles(LocalDateTime timestamp, CandleStreamDto candleStreamDto) {
         List<FiveMinuteCandle> fiveMinuteCandlesList=new ArrayList<>();
         for(Company company:companyService.getCompanies().values()){
             List<MinuteCandle> candleList=minuteCandleRepo
@@ -268,5 +282,6 @@ public class CandleService {
             fiveMinuteCandlesList.add(candle);
         }
         fiveMinuteCandleRepo.saveAll(fiveMinuteCandlesList);
+        candleStreamDto.setFiveMinuteCandles(fiveMinuteCandlesList);
     }
 }

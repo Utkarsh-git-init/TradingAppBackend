@@ -18,12 +18,14 @@ public class PriceService {
     private final CandleService candleService;
     private final PriceStreamService priceStreamService;
     private final PriceSimulationService priceSimulationService;
+    private final OrderService orderService;
 
-    public PriceService(CompanyService companyService, CandleService candleService, PriceStreamService priceStreamService, PriceSimulationService priceSimulationService) {
+    public PriceService(CompanyService companyService, CandleService candleService, PriceStreamService priceStreamService, PriceSimulationService priceSimulationService, OrderService orderService) {
         this.companyService = companyService;
         this.candleService = candleService;
         this.priceStreamService = priceStreamService;
         this.priceSimulationService = priceSimulationService;
+        this.orderService = orderService;
     }
     @Scheduled(fixedRate = 1000)
     public void generatePrices(){
@@ -32,6 +34,7 @@ public class PriceService {
         for(Company company:companyService.getCompanies().values()){
             BigDecimal newPrice=priceSimulationService.nextPrice(company);
             company.setCurrentPrice(newPrice);
+            orderService.processLimitOrders(company);
             prices.add(new CurrentPriceDto(company.getId(),newPrice));
             candleService.updatePrice(company.getId(),newPrice);
         }

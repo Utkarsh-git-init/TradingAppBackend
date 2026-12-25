@@ -1,8 +1,6 @@
 package com.utkarsh.tradecurse.service;
 
-import com.utkarsh.tradecurse.dto.UserDto;
 import com.utkarsh.tradecurse.entity.UserModel;
-import com.utkarsh.tradecurse.model.UserPrincipal;
 import com.utkarsh.tradecurse.repository.UserRepo;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -18,12 +16,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final WalletService walletService;
 
-    public AuthService(UserRepo userRepo, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager, JwtService jwtService) {
+    public AuthService(UserRepo userRepo, PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager, JwtService jwtService, WalletService walletService) {
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.walletService = walletService;
     }
 
     public ResponseEntity<?> register(UserModel user) {
@@ -31,7 +31,9 @@ public class AuthService {
             return ResponseEntity.status(409).body("user already exists");
         }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
-        return ResponseEntity.ok(userRepo.save(user));
+        UserModel savedUser=userRepo.save(user);
+        walletService.createWallet(savedUser);
+        return ResponseEntity.ok(savedUser);
     }
 
     public ResponseEntity<?> login(UserModel user) {
